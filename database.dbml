@@ -1,0 +1,274 @@
+Project sales_management_dashboard {
+  database_type: "MySQL"
+  Note: "Sales management system for service and technology contracts"
+}
+
+Table users {
+  id bigint [pk, increment]
+  name varchar(255) [not null]
+  email varchar(255) [not null, unique]
+  password varchar(255) [not null]
+  phone varchar(20)
+  email_verified_at timestamp
+  remember_token varchar(100)
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table companies {
+  id bigint [pk, increment]
+  name varchar(255) [not null]
+  location varchar(255) [not null]
+  phone varchar(20) [not null]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table company_user {
+  id bigint [pk, increment]
+  user_id bigint [not null]
+  company_id bigint [not null]
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (user_id, company_id) [unique]
+  }
+
+  Note: "Pivot table for the many-to-many relationship between users and companies"
+}
+
+Table services {
+  id bigint [pk, increment]
+  name varchar(255) [not null]
+  description text
+  price decimal(12,2) [not null]
+  created_at timestamp
+  updated_at timestamp
+
+  Note: "EV chargers, installation, maintenance and charging services"
+}
+
+Table tech_services {
+  id bigint [pk, increment]
+  name varchar(255) [not null]
+  description text
+  price decimal(12,2) [not null]
+  created_at timestamp
+  updated_at timestamp
+
+  Note: "Websites, systems, mobile applications and other technology services"
+}
+
+Table contracts {
+  id bigint [pk, increment]
+  type varchar(50) [not null]
+  final_price decimal(12,2) [not null, default: 0]
+  status varchar(50) [not null, default: "draft"]
+  user_id bigint [not null]
+  company_id bigint [not null]
+  created_at timestamp
+  updated_at timestamp
+
+  Note: '''
+  type is stored as string.
+  Allowed application values: service, tech.
+
+  user_id represents the sales employee responsible for the contract.
+  company_id represents the company that owns the contract.
+  final_price represents the final total amount of the contract.
+
+  A service contract can only contain Service items.
+  A tech contract can only contain TechService items.
+  '''
+}
+
+Table contract_details {
+  id bigint [pk, increment]
+  contract_id bigint [not null]
+  item_type varchar(255) [not null]
+  item_id bigint [not null]
+  description text
+  quantity int
+  price decimal(12,2) [not null]
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (item_type, item_id)
+  }
+
+  Note: '''
+  Polymorphic Laravel relationship.
+
+  item_type can contain:
+  App\\Models\\Service
+  App\\Models\\TechService
+
+  item_id references the ID from the table identified by item_type.
+  quantity is nullable.
+  price represents the agreed unit price when the contract is created.
+  '''
+}
+
+Table contract_notes {
+  id bigint [pk, increment]
+  contract_id bigint [not null]
+  note text [not null]
+  created_at timestamp
+  updated_at timestamp
+}
+
+/*
+|--------------------------------------------------------------------------
+| Spatie Laravel Permission
+|--------------------------------------------------------------------------
+*/
+
+Table roles {
+  id bigint [pk, increment]
+  name varchar(255) [not null]
+  guard_name varchar(255) [not null, default: "web"]
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (name, guard_name) [unique]
+  }
+}
+
+Table permissions {
+  id bigint [pk, increment]
+  name varchar(255) [not null]
+  guard_name varchar(255) [not null, default: "web"]
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (name, guard_name) [unique]
+  }
+}
+
+Table model_has_roles {
+  role_id bigint [not null]
+  model_type varchar(255) [not null]
+  model_id bigint [not null]
+
+  indexes {
+    (model_id, model_type)
+    (role_id, model_id, model_type) [pk]
+  }
+
+  Note: "Spatie polymorphic relationship between roles and models such as User"
+}
+
+Table model_has_permissions {
+  permission_id bigint [not null]
+  model_type varchar(255) [not null]
+  model_id bigint [not null]
+
+  indexes {
+    (model_id, model_type)
+    (permission_id, model_id, model_type) [pk]
+  }
+
+  Note: "Spatie polymorphic relationship between permissions and models"
+}
+
+Table role_has_permissions {
+  permission_id bigint [not null]
+  role_id bigint [not null]
+
+  indexes {
+    (permission_id, role_id) [pk]
+  }
+}
+
+/*
+|--------------------------------------------------------------------------
+| Spatie Media Library
+|--------------------------------------------------------------------------
+*/
+
+Table media {
+  id bigint [pk, increment]
+  uuid varchar(36) [unique]
+  model_type varchar(255) [not null]
+  model_id bigint [not null]
+  collection_name varchar(255) [not null]
+  name varchar(255) [not null]
+  file_name varchar(255) [not null]
+  mime_type varchar(255)
+  disk varchar(255) [not null]
+  conversions_disk varchar(255)
+  size bigint [not null]
+  manipulations json [not null]
+  custom_properties json [not null]
+  generated_conversions json [not null]
+  responsive_images json [not null]
+  order_column int
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (model_type, model_id)
+    order_column
+  }
+
+  Note: '''
+  Spatie Media Library polymorphic table.
+
+  model_type and model_id can connect media to:
+  Company
+  Contract
+  Service
+  TechService
+  '''
+}
+
+/*
+|--------------------------------------------------------------------------
+| Normal foreign-key relationships
+|--------------------------------------------------------------------------
+*/
+
+Ref: company_user.user_id > users.id
+Ref: company_user.company_id > companies.id
+
+Ref: contracts.user_id > users.id
+Ref: contracts.company_id > companies.id
+
+Ref: contract_details.contract_id > contracts.id
+
+Ref: contract_notes.contract_id > contracts.id
+
+/*
+|--------------------------------------------------------------------------
+| Spatie Permission relationships
+|--------------------------------------------------------------------------
+*/
+
+Ref: model_has_roles.role_id > roles.id
+
+Ref: model_has_permissions.permission_id > permissions.id
+
+Ref: role_has_permissions.role_id > roles.id
+Ref: role_has_permissions.permission_id > permissions.id
+
+/*
+|--------------------------------------------------------------------------
+| Polymorphic relationships (application-level only)
+|--------------------------------------------------------------------------
+*/
+
+/*
+contract_details.item_type and contract_details.item_id identify either a
+Service or TechService. No database foreign key is defined for item_id.
+
+media.model_type and media.model_id are managed by Spatie Media Library.
+No manual database foreign keys are defined for model_id.
+
+model_has_roles and model_has_permissions use the polymorphic model_type and
+model_id columns provided by Spatie Permission. No database foreign key is
+defined from model_id to users or any other model table.
+*/
